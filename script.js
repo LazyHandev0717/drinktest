@@ -61,6 +61,15 @@ function showGameModal(target = 'flappy') {
     }
 
     select.value = select.value || 'paid';
+    select.value = select.value || 'free';
+    select.value = select.value || 'stu'
+
+document.getElementById('game-paid-id')
+.value = '';
+    togglePaidId();
+    updateRemainingCount();
+
+
     document.getElementById('game-student-id').value = '';
     toggleStudentId();
     updateRemainingCount();
