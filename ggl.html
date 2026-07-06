@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>小泡芙的一次刮刮乐小游戏</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            puffPink: "#ffcce0",
+            puffDark: "#ff8fb1",
+            cream: "#fff7fa",
+            lavender: "#e2d4f5"
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * {
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    body {
+      background: linear-gradient(180deg, #fff0f6 0%, #e9dfff 100%);
+    }
+    .scratch-box {
+      position: relative;
+      width: 280px;
+      height: 160px;
+      border-radius: 16px;
+      overflow: hidden;
+    }
+    .prize-area {
+      width: 100%;
+      height: 100%;
+      background: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 32px;
+      font-weight: bold;
+      color: #ff6688;
+    }
+    .scratch-canvas {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-4 font-sans">
+  <div class="text-center mb-6">
+    <h1 class="text-[26px] md:text-[32px] text-puffDark font-bold drop-shadow-sm">
+      🧁 小泡芙的一次刮刮乐小游戏 🧁
+    </h1>
+    <p class="text-gray-500 mt-2">轻轻滑动涂层，领取随机红包（16~28元）</p>
+    <p class="text-puffDark text-sm mt-1">仅可刮开一次哦</p>
+  </div>
+
+  <!-- 刮刮乐容器 -->
+  <div class="scratch-box shadow-xl">
+    <!-- 底层中奖金额 -->
+    <div class="prize-area" id="prizeText"></div>
+    <!-- 刮奖涂层画布 -->
+    <canvas class="scratch-canvas" id="scratchCanvas"></canvas>
+  </div>
+
+  <!-- 中奖弹窗 -->
+  <div id="winModal" class="fixed inset-0 bg-black/40 hidden flex items-center justify-center z-50">
+    <div class="bg-cream rounded-2xl p-8 text-center w-[300px] shadow-2xl border-4 border-puffPink">
+      <div class="text-5xl mb-3">🎉</div>
+      <h2 class="text-xl text-puffDark font-bold mb-2">恭喜小泡芙中奖！</h2>
+      <p class="text-3xl font-bold text-rose-500" id="modalMoney"></p>
+      <p class="text-gray-400 text-sm mt-3">涂层已全部锁定，只能刮一次啦</p>
+      <button onclick="closeModal()" class="mt-5 px-6 py-2 bg-puffDark text-white rounded-full hover:opacity-90 transition">
+        收好奖品啦
+      </button>
+    </div>
+  </div>
+
+<script>
+  // 1. 随机生成16-28整数奖金
+  const reward = Math.floor(Math.random() * 13) + 16;
+  const prizeDom = document.getElementById('prizeText');
+  prizeDom.innerText = `¥${reward}`;
+
+  const canvas = document.getElementById('scratchCanvas');
+  const ctx = canvas.getContext('2d');
+  const modal = document.getElementById('winModal');
+  const modalMoney = document.getElementById('modalMoney');
+
+  let isDrawing = false;
+  let scratchedPercent = 0;
+  let gameOver = false;
+
+  // 画布尺寸适配盒子
+  function resizeCanvas() {
+    const box = canvas.parentElement;
+    canvas.width = box.offsetWidth;
+    canvas.height = box.offsetHeight;
+    // 填充奶油磨砂涂层
+    ctx.fillStyle = "#ffc8dd";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    // 涂层装饰文字
+    ctx.fillStyle = "#ff789c";
+    ctx.font = "bold 22px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("刮开此处", canvas.width/2, canvas.height/2 - 10);
+    ctx.font = "14px sans-serif";
+    ctx.fillText("🧁滑动手指/鼠标🧁", canvas.width/2, canvas.height/2 + 20);
+  }
+  resizeCanvas();
+  window.addEventListener('resize', resizeCanvas);
+
+  // 获取坐标统一函数
+  function getPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    if(e.touches) {
+      return {
+        x: e.touches[0].clientX - rect.left,
+        y: e.touches[0].clientY - rect.top
+      }
+    } else {
+      return {
+        x: e.clientX - rect.left,
+        y: e.clientY - rect.top
+      }
+    }
+  }
+
+  // 刮开绘制
+  function scratch(x,y) {
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.beginPath();
+    ctx.arc(x, y, 22, 0, Math.PI*2);
+    ctx.fill();
+    calculateScratchRate();
+  }
+
+  // 计算刮开面积，超过40%自动弹窗
+  function calculateScratchRate() {
+    const imageData = ctx.getImageData(0,0,canvas.width,canvas.height);
+    let clear = 0;
+    for(let i=3; i<imageData.data.length; i+=4) {
+      if(imageData.data[i] === 0) clear++;
+    }
+    scratchedPercent = clear / (canvas.width * canvas.height);
+    if(scratchedPercent > 0.4 && !gameOver) showWin();
+  }
+
+  // 弹出中奖弹窗
+  function showWin() {
+    gameOver = true;
+    modalMoney.innerText = `¥${reward}.00`;
+    modal.classList.remove('hidden');
+    canvas.style.pointerEvents = "none";
+  }
+  function closeModal() {
+    modal.classList.add('hidden');
+  }
+
+  // 鼠标/触摸事件
+  canvas.addEventListener('mousedown', (e)=>{
+    if(gameOver) return;
+    isDrawing = true;
+    scratch(getPos(e).x, getPos(e).y);
+  })
+  canvas.addEventListener('mousemove', (e)=>{
+    if(!isDrawing || gameOver) return;
+    scratch(getPos(e).x, getPos(e).y);
+  })
+  canvas.addEventListener('mouseup', ()=> isDrawing = false)
+  canvas.addEventListener('mouseleave', ()=> isDrawing = false)
+
+  // 移动端触摸
+  canvas.addEventListener('touchstart', (e)=>{
+    e.preventDefault();
+    if(gameOver) return;
+    isDrawing = true;
+    scratch(getPos(e).x, getPos(e).y);
+  })
+  canvas.addEventListener('touchmove', (e)=>{
+    e.preventDefault();
+    if(!isDrawing || gameOver) return;
+    scratch(getPos(e).x, getPos(e).y);
+  })
+  canvas.addEventListener('touchend', ()=> isDrawing = false)
+</script>
+</body>
+</html>
